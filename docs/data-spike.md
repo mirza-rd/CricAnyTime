@@ -54,3 +54,22 @@ Match object includes `format` (T20/ODI/TEST), `state` (PRE/LIVE/POST), `statusT
    browser reads the Cricinfo tab you have open and hands the data to CricAnytime.
 3. Player names and handedness: the commentary page gives player ids and the "Bowler to Batter"
    title; squads and batting hands come from the match's scorecard or squads page (next step).
+
+## Bangladesh matches (checked 2026-12-05)
+
+Bangladesh is the first team to support. Five recent Bangladesh matches were checked through the
+same commentary-page route; all returned 20 balls with line, length and shot type on every ball,
+commentary text on 18 to 20 balls, and wagon-wheel positions on 10 to 18 (dot balls usually have none).
+
+| Match | Format | Wagon / 20 | Text / 20 |
+| --- | --- | --- | --- |
+| South Africa v Bangladesh, 2nd ODI (1525637/1525665) | ODI | 14 | 20 |
+| South Africa v Bangladesh, 2nd Test (1525637/1525663) | Test | 10 | 20 |
+| Bangladesh v Sri Lanka, Asian Games 3rd place (1552449/1552778) | T20 | 17 | 18 |
+| Bangladesh v West Indies, 2nd Test, home (1553291/1553296) | Test | 16 | 20 |
+| Bangladesh v Zimbabwe, UAE tri-series (1555109/1555117) | ODI | 18 | 20 |
+
+- The match object also gives each team's `primaryColor` (Bangladesh: `#0860C4` in white-ball,
+  `#ed3507` in Tests), which the cartoon kits can use.
+- Next live Bangladesh match: **South Africa v Bangladesh, 3rd ODI, Newlands**, starts
+  2026-12-07 11:30 UTC (day/night). Then three T20Is on 10, 12 and 13 December.

@@ -17,6 +17,15 @@ describe('parseMatchLink', () => {
     expect(r).toEqual({ ok: true, ref: { source: 'cricinfo', seriesId: '8048', matchId: '829755' } });
   });
 
+  it('reads Bangladesh match links (live score, commentary and scorecard pages)', () => {
+    for (const page of ['live-cricket-score', 'ball-by-ball-commentary', 'full-scorecard']) {
+      const r = parseMatchLink(`https://www.espncricinfo.com/series/bangladesh-in-south-africa-2026-27-1525637/south-africa-vs-bangladesh-3rd-odi-1525666/${page}`);
+      expect(r).toEqual({ ok: true, ref: { source: 'cricinfo', seriesId: '1525637', matchId: '1525666' } });
+    }
+    const home = parseMatchLink('https://www.cricinfo.com/series/west-indies-in-bangladesh-2026-27-1553291/bangladesh-vs-west-indies-2nd-test-1553296/ball-by-ball-commentary');
+    expect(home).toEqual({ ok: true, ref: { source: 'cricinfo', seriesId: '1553291', matchId: '1553296' } });
+  });
+
   it('reads Cricbuzz links', () => {
     const r = parseMatchLink('https://m.cricbuzz.com/live-cricket-scores/86529/ind-vs-aus-1st-test');
     expect(r).toEqual({ ok: true, ref: { source: 'cricbuzz', matchId: '86529' } });
