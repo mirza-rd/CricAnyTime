@@ -8,7 +8,7 @@ GitHub Pages at https://mirza-rd.github.io/CricAnyTime/.
 
 1. Install the Chrome extension once (see [extension/README.md](extension/README.md)). It fetches
    Cricinfo pages from your own browser, so no server or account is needed.
-2. Open the site. "Live now" lists every live match (Bangladesh pinned first); "Coming up" shows fixtures.
+2. Open the site. It lists only matches that are live right now, Bangladesh pinned first.
 3. Tap a live match. Use the arrow buttons or keys to flick to the next live match.
 4. `#/practice` replays a recorded match, clearly marked "PRACTICE, NOT LIVE".
 
