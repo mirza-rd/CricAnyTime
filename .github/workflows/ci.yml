@@ -31,6 +31,8 @@ jobs:
       - run: pnpm --filter web build
         env:
           VITE_PROXY_URL: ${{ vars.PROXY_URL }}
+      - name: Package the Chrome extension for download from the site
+        run: cd extension && zip -r ../apps/web/dist/cricanytime-extension.zip . -x README.md
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

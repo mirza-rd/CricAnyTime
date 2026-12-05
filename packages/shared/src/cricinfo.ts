@@ -45,6 +45,7 @@ interface RawBall {
   shotType?: string | null;
   shotControl?: number | null;
   timestamp?: string | null;
+  modified?: string | null;
   batsmanPlayerId?: number | null;
   nonStrikerPlayerId?: number | null;
   bowlerPlayerId?: number | null;
@@ -124,7 +125,7 @@ export function normaliseBall(b: RawBall): BallEvent {
     },
     text,
     scoreAfter: { runs: b.totalInningRuns ?? 0, wickets: b.totalInningWickets ?? 0 },
-    ts: b.timestamp ?? null,
+    ts: b.timestamp ?? b.modified ?? null,
   };
 }
 
@@ -133,7 +134,11 @@ const STATES: Record<string, MatchState> = { PRE: 'PRE', LIVE: 'LIVE', POST: 'PO
 
 /** Build a snapshot from the page's __NEXT_DATA__ object. */
 export function snapshotFromNextData(nextData: any, fetchedAt = new Date().toISOString()): MatchSnapshot {
-  const data = nextData?.props?.appPageProps?.data;
+  return snapshotFromPageData(nextData?.props?.appPageProps?.data, fetchedAt);
+}
+
+/** Build a snapshot from the page data object (`props.appPageProps.data`), as the extension returns it. */
+export function snapshotFromPageData(data: any, fetchedAt = new Date().toISOString()): MatchSnapshot {
   const match = data?.match;
   if (!match) throw new Error('Cricinfo data did not include a match.');
   const balls: RawBall[] = data?.content?.recentBallCommentary?.ballComments ?? [];
