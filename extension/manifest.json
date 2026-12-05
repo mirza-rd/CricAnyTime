@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "CricAnytime Live Data",
+  "version": "0.1.0",
+  "description": "Fetches live Cricinfo match data for the CricAnytime visualiser, using your own browser.",
+  "host_permissions": ["https://www.cricinfo.com/*", "https://www.espncricinfo.com/*"],
+  "permissions": ["scripting"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://mirza-rd.github.io/CricAnyTime/*", "http://localhost:5173/*", "http://localhost:4173/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": { "default_title": "CricAnytime Live Data" }
+}

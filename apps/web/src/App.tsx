@@ -1,104 +1,100 @@
-import { useEffect, useRef, useState } from 'react';
-import { parseMatchLink, snapshotFromFixture, type BallEvent, type MatchSnapshot } from '@cricanytime/shared';
-import fixture from '../../../fixtures/cricinfo/1557460-ilt20-sw-vs-dv-last20.json';
-import { Stage } from './stage/Stage';
+import { useCallback, useEffect, useState } from 'react';
+import { BANGLADESH_TEAM_ID, parseMatchLink, sortMatches, type MatchSummary } from '@cricanytime/shared';
+import { detectExtension, extensionSource } from './data/source';
+import { MatchBrowser } from './ui/MatchBrowser';
+import { Arena, type ArenaTarget } from './ui/Arena';
+import { InstallExtension } from './ui/InstallExtension';
 
-const PROXY_URL = import.meta.env.VITE_PROXY_URL as string | undefined;
-const POLL_MS = 8000;
+type Route = { view: 'browser' } | { view: 'arena'; target: ArenaTarget } | { view: 'practice' };
+
+function readRoute(): Route {
+  const h = location.hash.replace(/^#\/?/, '');
+  const m = h.match(/^match\/cricinfo\/(\d+)\/(\d+)/);
+  if (m) return { view: 'arena', target: { seriesId: m[1], matchId: m[2], label: '' } };
+  if (h === 'practice') return { view: 'practice' };
+  return { view: 'browser' };
+}
 
 export function App() {
-  const host = useRef<HTMLDivElement>(null);
-  const stage = useRef<Stage | null>(null);
+  const [route, setRoute] = useState<Route>(readRoute);
+  const [ext, setExt] = useState<'checking' | 'missing' | string>('checking');
+  const [liveIds, setLiveIds] = useState<ArenaTarget[]>([]);
   const [link, setLink] = useState('');
-  const [snap, setSnap] = useState<MatchSnapshot | null>(null);
-  const [current, setCurrent] = useState<BallEvent | null>(null);
-  const [message, setMessage] = useState('Paste a Cricinfo match link, or press Demo.');
-  const queue = useRef<BallEvent[]>([]);
-  const seen = useRef(new Set<string>());
-  const playing = useRef(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   useEffect(() => {
-    const s = new Stage();
-    stage.current = s;
-    void s.init(host.current!);
-    return () => s.app.destroy(true);
+    const onHash = () => setRoute(readRoute());
+    window.addEventListener('hashchange', onHash);
+    void detectExtension().then((v) => setExt(v ?? 'missing'));
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  async function drain() {
-    if (playing.current) return;
-    playing.current = true;
-    while (queue.current.length) {
-      const ev = queue.current.shift()!;
-      setCurrent(ev);
-      await stage.current?.play(ev);
-      await new Promise((r) => setTimeout(r, queue.current.length > 3 ? 400 : 1500));
-    }
-    playing.current = false;
+  const open = (t: { seriesId: string; matchId: string }) => (location.hash = `#/match/cricinfo/${t.seriesId}/${t.matchId}`);
+  const back = useCallback(() => (location.hash = '#/'), []);
+
+  const onOpen = (m: MatchSummary) => open(m);
+
+  // Keep a list of live matches so the arena can flick between them like TV channels.
+  useEffect(() => {
+    if (ext === 'checking' || ext === 'missing') return;
+    const load = () =>
+      extensionSource
+        .listMatches()
+        .then((l) =>
+          setLiveIds(
+            sortMatches(l, [BANGLADESH_TEAM_ID])
+              .filter((m) => m.state === 'LIVE')
+              .map((m) => ({ seriesId: m.seriesId, matchId: m.matchId, label: m.title })),
+          ),
+        )
+        .catch(() => {});
+    void load();
+    const t = setInterval(load, 60_000);
+    return () => clearInterval(t);
+  }, [ext]);
+
+  const flick = useCallback(
+    (dir: 1 | -1) => {
+      if (route.view !== 'arena' || liveIds.length < 2) return;
+      const i = liveIds.findIndex((t) => t.matchId === route.target.matchId);
+      const next = liveIds[(i + dir + liveIds.length) % liveIds.length];
+      open(next);
+    },
+    [route, liveIds],
+  );
+
+  function submitLink(e: React.FormEvent) {
+    e.preventDefault();
+    const r = parseMatchLink(link);
+    if (!r.ok) return setLinkError(r.error);
+    if (r.ref.source !== 'cricinfo' || !r.ref.seriesId) return setLinkError('Only Cricinfo links work for now.');
+    setLinkError(null);
+    setLink('');
+    open({ seriesId: r.ref.seriesId, matchId: r.ref.matchId });
   }
 
-  function ingest(s: MatchSnapshot) {
-    setSnap(s);
-    const fresh = [...s.recentBalls].reverse().filter((b) => !seen.current.has(b.id));
-    fresh.forEach((b) => seen.current.add(b.id));
-    queue.current.push(...fresh);
-    void drain();
-  }
-
-  function demo() {
-    seen.current.clear();
-    queue.current = [];
-    setMessage('Demo: last 20 balls of a recorded T20.');
-    ingest(snapshotFromFixture(fixture));
-  }
-
-  async function goLive() {
-    const parsed = parseMatchLink(link);
-    if (!parsed.ok) return setMessage(parsed.error);
-    if (parsed.ref.source !== 'cricinfo') return setMessage('Cricbuzz support is coming in a later step.');
-    if (!PROXY_URL) return setMessage('Live mode needs the proxy URL (VITE_PROXY_URL). Use Demo for now.');
-    seen.current.clear();
-    const poll = async () => {
-      try {
-        const r = await fetch(`${PROXY_URL}/match?source=cricinfo&series=${parsed.ref.seriesId}&match=${parsed.ref.matchId}`);
-        if (!r.ok) throw new Error(`proxy ${r.status}`);
-        const s = (await r.json()) as MatchSnapshot;
-        setMessage(s.state === 'LIVE' ? 'LIVE' : s.statusText);
-        ingest(s);
-        if (s.state === 'LIVE') setTimeout(poll, POLL_MS);
-      } catch (e) {
-        setMessage(`Feed delayed (${(e as Error).message}). Retrying in 30 s.`);
-        setTimeout(poll, 30000);
-      }
-    };
-    void poll();
-  }
-
-  const batting = snap?.innings.at(-1);
   return (
     <div className="app">
       <header className="bar">
-        <strong className="logo">CricAnytime</strong>
-        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste a Cricinfo match link" />
-        <button className="go" onClick={goLive}>Go Live</button>
-        <button onClick={demo}>Demo</button>
+        <a className="logo" href="#/">CricAnytime</a>
+        <form onSubmit={submitLink}>
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="…or paste a Cricinfo match link" />
+          <button className="go">Go Live</button>
+        </form>
       </header>
-      {snap && (
-        <div className="score">
-          <span>{snap.teams.map((t) => `${t.abbr} ${t.score ?? ''}`).join('  v  ')}</span>
-          {batting && <span>{current ? `Over ${current.overLabel}` : ''} · {current?.scoreAfter.runs ?? batting.runs}/{current?.scoreAfter.wickets ?? batting.wickets}</span>}
-        </div>
+      {linkError && <div className="notice">{linkError}</div>}
+
+      {route.view === 'practice' ? (
+        <Arena target="practice" onBack={back} />
+      ) : ext === 'checking' ? (
+        <div className="notice">Starting…</div>
+      ) : ext === 'missing' ? (
+        <InstallExtension />
+      ) : route.view === 'arena' ? (
+        <Arena key={route.target.matchId} target={route.target} onBack={back} onFlick={liveIds.length > 1 ? flick : undefined} />
+      ) : (
+        <MatchBrowser onOpen={onOpen} />
       )}
-      <div className="ground" ref={host} />
-      <footer className="ticker">
-        {current ? (
-          <>
-            <b>{current.title}</b>: {current.runs} {current.isFour ? 'FOUR' : current.isSix ? 'SIX' : ''} {current.wicket ? `OUT (${current.wicket.text})` : ''}
-            <div className="text">{current.text}</div>
-          </>
-        ) : (
-          message
-        )}
-      </footer>
     </div>
   );
 }

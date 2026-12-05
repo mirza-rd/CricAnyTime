@@ -134,7 +134,9 @@ export class Stage {
       if (ev.wicket) this.pop('OUT!', 0xff3b3b);
       return;
     }
-    const reach = (ev.isFour || ev.isSix ? 1.1 : ev.direction.distance ?? 0.4) * BOUNDARY;
+    const big = ev.isFour || ev.isSix;
+    if (big) await this.impact(ev.isSix ? 1.6 : 1);
+    const reach = (big ? 1.1 : ev.direction.distance ?? 0.4) * BOUNDARY;
     const to = this.point(angle, reach);
     const airborne = ev.direction.airborne || ev.isSix;
     const trail = new Graphics();
@@ -149,10 +151,53 @@ export class Stage {
     });
     if (ev.isSix) this.pop('SIX!', 0xffcf33);
     else if (ev.isFour) this.pop('FOUR!', 0x2f7dff);
-    else if (ev.wicket) this.pop('OUT!', 0xff3b3b);
-    else if (ev.runs > 0) this.pop(String(ev.runs), 0xffffff, 0.6);
+    else if (ev.wicket) {
+      this.flash(0xff3b3b);
+      this.shake(0.8, 300);
+      this.pop('OUT!', 0xff3b3b);
+    } else if (ev.runs > 0) this.pop(String(ev.runs), 0xffffff, 0.6);
     setTimeout(() => trail.destroy(), 2500);
     this.hideBall();
+  }
+
+  /** Fighting-game hit: freeze frame, white flash, camera shake and a spark burst at the bat. */
+  private async impact(power: number) {
+    this.flash(0xffffff);
+    this.sparks(this.striker.x, this.striker.y, power);
+    await new Promise((r) => setTimeout(r, 120)); // hit-stop
+    this.shake(power, 350);
+  }
+
+  private flash(color: number) {
+    const { width, height } = this.app.screen;
+    const f = new Graphics().rect(0, 0, width, height).fill(color);
+    f.alpha = 0.55;
+    this.app.stage.addChild(f);
+    void this.tween(220, (t) => (f.alpha = 0.55 * (1 - t))).then(() => f.destroy());
+  }
+
+  private shake(power: number, ms: number) {
+    const base = { x: this.world.position.x, y: this.world.position.y };
+    const amp = 6 * power;
+    void this.tween(ms, (t) => {
+      const k = amp * (1 - t);
+      this.world.position.set(base.x + (Math.random() - 0.5) * k, base.y + (Math.random() - 0.5) * k);
+    }).then(() => this.world.position.set(base.x, base.y));
+  }
+
+  private sparks(x: number, y: number, power: number) {
+    const g = new Graphics();
+    this.world.addChild(g);
+    const rays = Array.from({ length: 14 }, (_, i) => (i / 14) * Math.PI * 2 + Math.random() * 0.2);
+    void this.tween(380, (t) => {
+      g.clear();
+      for (const a of rays) {
+        const r1 = 1.5 + t * 9 * power;
+        const r2 = r1 + 3 * (1 - t);
+        g.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1).lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2);
+      }
+      g.stroke({ width: 0.6, color: 0xfff3a6, alpha: 1 - t });
+    }).then(() => g.destroy());
   }
 
   private placeBall(x: number, y: number, h: number) {
