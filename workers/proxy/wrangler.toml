@@ -1,0 +1,7 @@
+name = "cricanytime-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Comma-separated origins allowed to call this proxy (your GitHub Pages site + local dev).
+ALLOWED_ORIGINS = "https://mirza-rd.github.io,http://localhost:5173"
