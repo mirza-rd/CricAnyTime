@@ -18,7 +18,6 @@ function countdown(iso: string | null, now: number) {
 }
 
 export function MatchBrowser({ onOpen }: { onOpen: (m: MatchSummary) => void }) {
-  const [tab, setTab] = useState<'live' | 'upcoming'>('live');
   const [list, setList] = useState<MatchSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,34 +52,16 @@ export function MatchBrowser({ onOpen }: { onOpen: (m: MatchSummary) => void }) 
   }, []);
 
   const live = list.filter((m) => m.state === 'LIVE');
-  const upcoming = list
-    .filter((m) => m.state === 'PRE' && m.startTime && Date.parse(m.startTime) > now - 86_400_000)
-    .sort((a, b) => {
-      const fa = a.teams.some((t) => FAVOURITES.includes(t.id)) ? 0 : 1;
-      const fb = b.teams.some((t) => FAVOURITES.includes(t.id)) ? 0 : 1;
-      return fa - fb || (a.startTime ?? '').localeCompare(b.startTime ?? '');
-    });
-  const nextFav = upcoming.find((m) => m.teams.some((t) => FAVOURITES.includes(t.id)));
-  const finishedRecent = list.filter((m) => m.state === 'POST').slice(0, 6);
-  const shown = tab === 'live' ? live : upcoming;
+  const nextFav = list
+    .filter((m) => m.state === 'PRE' && m.startTime && m.teams.some((t) => FAVOURITES.includes(t.id)))
+    .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''))[0];
 
   return (
     <div className="browser">
-      {nextFav && !live.some((m) => m.teams.some((t) => FAVOURITES.includes(t.id))) && (
-        <div className="fav-next">
-          <span className="fav-label">NEXT BANGLADESH MATCH</span>
-          <strong>{nextFav.teams.map((t) => t.abbr).join(' v ')}</strong> · {nextFav.title} ·{' '}
-          {nextFav.startTime && timeFmt.format(new Date(nextFav.startTime))} <em>({countdown(nextFav.startTime, now)})</em>
-        </div>
-      )}
-
       <div className="tabs">
-        <button className={tab === 'live' ? 'on' : ''} onClick={() => setTab('live')}>
+        <span className="live-title">
           <span className="dot" /> Live now ({live.length})
-        </button>
-        <button className={tab === 'upcoming' ? 'on' : ''} onClick={() => setTab('upcoming')}>
-          Coming up ({upcoming.length})
-        </button>
+        </span>
         <span className="source">Source: Cricinfo</span>
       </div>
 
@@ -89,32 +70,28 @@ export function MatchBrowser({ onOpen }: { onOpen: (m: MatchSummary) => void }) 
           {error} <button onClick={load}>Retry</button>
         </div>
       )}
-      {loading && !list.length && <div className="notice">Finding matches…</div>}
-      {!loading && !error && !shown.length && (
-        <div className="notice">{tab === 'live' ? 'No matches are live right now. Check Coming up.' : 'No upcoming matches found.'}</div>
+      {loading && !list.length && <div className="notice">Finding live matches…</div>}
+      {!loading && !error && !live.length && (
+        <div className="notice">
+          No matches are live right now.
+          {nextFav?.startTime && (
+            <>
+              {' '}Bangladesh are next on {timeFmt.format(new Date(nextFav.startTime))} ({countdown(nextFav.startTime, now)}).
+            </>
+          )}
+        </div>
       )}
 
       <div className="cards">
-        {shown.map((m) => (
-          <MatchCard key={m.matchId} m={m} now={now} onOpen={onOpen} fav={m.teams.some((t) => FAVOURITES.includes(t.id))} />
+        {live.map((m) => (
+          <MatchCard key={m.matchId} m={m} onOpen={onOpen} fav={m.teams.some((t) => FAVOURITES.includes(t.id))} />
         ))}
       </div>
-
-      {tab === 'live' && finishedRecent.length > 0 && (
-        <>
-          <h3 className="sub">Finished (results only)</h3>
-          <div className="cards">
-            {finishedRecent.map((m) => (
-              <MatchCard key={m.matchId} m={m} now={now} onOpen={onOpen} fav={false} />
-            ))}
-          </div>
-        </>
-      )}
     </div>
   );
 }
 
-function MatchCard({ m, now, onOpen, fav }: { m: MatchSummary; now: number; onOpen: (m: MatchSummary) => void; fav: boolean }) {
+function MatchCard({ m, onOpen, fav }: { m: MatchSummary; onOpen: (m: MatchSummary) => void; fav: boolean }) {
   const live = m.state === 'LIVE';
   const pause = breakReason(m.state, m.statusText);
   return (
@@ -122,11 +99,7 @@ function MatchCard({ m, now, onOpen, fav }: { m: MatchSummary; now: number; onOp
       <div className="card-top">
         {live ? (
           <span className={`badge ${pause ? 'amber' : 'red'}`}>{pause ? pause.toUpperCase() : 'LIVE'}</span>
-        ) : m.state === 'PRE' ? (
-          <span className="badge grey">🔒 {m.startTime ? timeFmt.format(new Date(m.startTime)) : 'Upcoming'}</span>
-        ) : (
-          <span className="badge grey">FINISHED</span>
-        )}
+        ) : null}
         <span className="fmt">{m.format === 'TEST' ? 'Test' : m.format}</span>
         {!m.fullCoverage && <span className="low">low detail</span>}
       </div>
@@ -137,7 +110,7 @@ function MatchCard({ m, now, onOpen, fav }: { m: MatchSummary; now: number; onOp
           <span className="tscore">{t.score ?? ''}</span>
         </div>
       ))}
-      <div className="status">{m.state === 'PRE' ? `Starts ${countdown(m.startTime, now)}` : m.statusText}</div>
+      <div className="status">{m.statusText}</div>
       <div className="series">{m.seriesName}</div>
     </button>
   );
